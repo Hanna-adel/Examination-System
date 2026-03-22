@@ -1,0 +1,180 @@
+﻿@page "/admin/subjects"
+@using Examination_System_Blazor.Services
+@using Examination_System_Blazor.Models
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Admin")]
+@inject SubjectService SubjectService
+@inject NavigationManager Navigation
+
+<h3 class="mb-4">Manage Subjects</h3>
+
+<button class="btn btn-primary mb-3" @onclick="ShowAddModal">
+    Add Subject
+</button>
+
+@if (_subjects == null)
+{
+    <p>Loading...</p>
+}
+else if (!_subjects.Any())
+{
+    <div class="alert alert-info">No subjects yet. Add your first subject!</div>
+}
+else
+{
+    <table class="table table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>Name</th>
+                <th>Description</th>
+                <th>Tests</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var subject in _subjects)
+            {
+                <tr>
+                    <td>@subject.Name</td>
+                    <td>@subject.Description</td>
+                    <td>@subject.Tests.Count</td>
+                    <td>
+                        <button class="btn btn-sm btn-success me-1"
+                                @onclick="() => GoToTests(subject.Id)">
+                            Tests
+                        </button>
+                        <button class="btn btn-sm btn-warning me-1"
+                                @onclick="() => ShowEditModal(subject)">
+                            Edit
+                        </button>
+                        <button class="btn btn-sm btn-danger"
+                                @onclick="() => DeleteSubject(subject.Id)">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_showModal)
+{
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal fade show d-block">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(_isEditing ? "Edit Subject" : "Add Subject")</h5>
+                    <button class="btn-close" @onclick="CloseModal"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrEmpty(_error))
+                    {
+                        <div class="alert alert-danger">@_error</div>
+                    }
+                    <div class="mb-3">
+                        <label class="form-label">Name</label>
+                        <input class="form-control" @bind="_name" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" @bind="_description"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
+                    <button class="btn btn-primary" @onclick="SaveSubject">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Subject>? _subjects;
+    private bool _showModal = false;
+    private bool _isEditing = false;
+    private int _editingId = 0;
+    private string _name = "";
+    private string _description = "";
+    private string _error = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSubjects();
+    }
+
+    private async Task LoadSubjects()
+    {
+        _subjects = await SubjectService.GetAllSubjectsAsync();
+    }
+
+    private void ShowAddModal()
+    {
+        _isEditing = false;
+        _editingId = 0;
+        _name = "";
+        _description = "";
+        _error = "";
+        _showModal = true;
+    }
+
+    private void ShowEditModal(Subject subject)
+    {
+        _isEditing = true;
+        _editingId = subject.Id;
+        _name = subject.Name;
+        _description = subject.Description;
+        _error = "";
+        _showModal = true;
+    }
+
+    private void CloseModal()
+    {
+        _showModal = false;
+    }
+
+    private async Task SaveSubject()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            _error = "Name is required.";
+            return;
+        }
+
+        if (_isEditing)
+        {
+            var subject = new Subject
+            {
+                Id = _editingId,
+                Name = _name,
+                Description = _description
+            };
+            await SubjectService.UpdateSubjectAsync(subject);
+        }
+        else
+        {
+            var subject = new Subject
+            {
+                Name = _name,
+                Description = _description
+            };
+            await SubjectService.CreateSubjectAsync(subject);
+        }
+
+        await LoadSubjects();
+        CloseModal();
+    }
+
+    private async Task DeleteSubject(int id)
+    {
+        await SubjectService.DeleteSubjectAsync(id);
+        await LoadSubjects();
+    }
+
+    private void GoToTests(int subjectId)
+    {
+        Navigation.NavigateTo($"/admin/subjects/{subjectId}/tests");
+    }
+}

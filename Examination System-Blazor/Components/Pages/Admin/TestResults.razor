@@ -1,0 +1,134 @@
+@page "/admin/tests/{TestId:int}/results"
+@using Examination_System_Blazor.Services
+@using Examination_System_Blazor.Models
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Admin")]
+@inject ExamService ExamService
+@inject NavigationManager Navigation
+
+<h3 class="mb-4">Results for @_test?.Title</h3>
+
+<div class="mb-3">
+    <button class="btn btn-secondary" @onclick="GoBackToTests">
+        Back to Tests
+    </button>
+</div>
+
+@if (_test == null || _results == null)
+{
+    <p>Loading...</p>
+}
+else if (!_results.Any())
+{
+    <div class="alert alert-info">No one has taken this test yet.</div>
+}
+else
+{
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-white bg-primary mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Total Participants</h5>
+                    <p class="card-text display-4">@_results.Count</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-success mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Passed</h5>
+                    <p class="card-text display-4">@_results.Count(x => x.Passed)</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-danger mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Failed</h5>
+                    <p class="card-text display-4">@_results.Count(x => !x.Passed)</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-info mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Average Score</h5>
+                    <p class="card-text display-4">
+                        @(_results.Any(x => x.TotalPoints > 0) ? Math.Round(_results.Average(x => (double)x.Score / x.TotalPoints * 100), 1) : 0)%
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <table class="table table-hover table-striped">
+        <thead class="table-dark">
+            <tr>
+                <th>Student Code / Email</th>
+                <th>Full Name</th>
+                <th>Date Taken</th>
+                <th>Score</th>
+                <th>Percentage</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var result in _results)
+            {
+                <tr>
+                    <td>@result.User?.Email</td>
+                    <td>@result.User?.FullName</td>
+                    <td>@result.FinishedAt?.ToString("MMM dd, yyyy HH:mm")</td>
+                    <td>@result.Score / @result.TotalPoints</td>
+                    <td>@(result.TotalPoints > 0 ? Math.Round((double)result.Score / result.TotalPoints * 100, 1) : 0)%</td>
+                    <td>
+                        @if (result.Passed)
+                        {
+                            <span class="badge bg-success">Passed</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-danger">Failed</span>
+                        }
+                    </td>
+                    <td>
+                        <a href="/admin/tests/results/@result.Id" class="btn btn-sm btn-outline-primary">View Details</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter]
+    public int TestId { get; set; }
+
+    private Test? _test;
+    private List<StudentExam>? _results;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _test = await ExamService.GetTestByIdAsync(TestId);
+        if (_test == null)
+        {
+            Navigation.NavigateTo("/admin/subjects");
+            return;
+        }
+
+        _results = await ExamService.GetExamsByTestIdAsync(TestId);
+    }
+
+    private void GoBackToTests()
+    {
+        if (_test != null)
+        {
+            Navigation.NavigateTo($"/admin/subjects/{_test.SubjectId}/tests");
+        }
+        else
+        {
+            Navigation.NavigateTo("/admin/subjects");
+        }
+    }
+}

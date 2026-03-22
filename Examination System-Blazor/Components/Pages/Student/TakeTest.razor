@@ -1,0 +1,180 @@
+@page "/student/tests/{TestId:int}/take"
+@using Examination_System_Blazor.Services
+@using Examination_System_Blazor.Models
+@using Microsoft.AspNetCore.Authorization
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@attribute [Authorize(Roles = "Student")]
+@inject ExamService ExamService
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<h3 class="mb-4">Taking Test: @_test?.Title</h3>
+
+@if (_test == null)
+{
+    <p>Loading test data...</p>
+}
+else if (_isSubmitting)
+{
+    <div class="alert alert-info">Submitting your test... Please wait...</div>
+}
+else
+{
+    <div class="card mb-4 shadow">
+        <div class="card-body">
+            <h5 class="card-title text-center text-primary">@_test.Title</h5>
+            <p class="text-center text-muted">@_test.Description</p>
+            <div class="d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-clock"></i> Duration: @_test.DurationMinutes mins</span>
+                <span class="fw-bold fs-4 text-danger">@FormatTimeRemaining(_timeRemaining)</span>
+            </div>
+            
+            <hr />
+
+            <form @onsubmit="SubmitTest">
+                @for (int i = 0; i < _test.Questions.Count; i++)
+                {
+                    var question = _test.Questions.ElementAt(i);
+                    <div class="mb-4 p-3 border rounded shadow-sm">
+                        <h6 class="mb-3 fw-bold">Question @(i + 1): @question.Text</h6>
+                        <span class="badge bg-secondary mb-3">@question.Points Points</span>
+
+                        @foreach (var option in question.Options)
+                        {
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="radio" 
+                                       name="@($"question_{question.Id}")" 
+                                       id="@($"option_{option.Id}")"
+                                       value="@option.Id" 
+                                       checked="@(_selectedOptions.ContainsKey(question.Id) && _selectedOptions[question.Id] == option.Id)"
+                                       @onchange="() => SelectOption(question.Id, option.Id)" />
+                                <label class="form-check-label" for="@($"option_{option.Id}")">
+                                    @option.Text
+                                </label>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <div class="d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-danger" @onclick="CancelTest">
+                        Cancel (No Score)
+                    </button>
+                    <button type="submit" class="btn btn-primary px-5">
+                        <i class="bi bi-check2-circle"></i> Submit Test
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int TestId { get; set; }
+
+    private Test? _test;
+    private StudentExam? _exam;
+    private Dictionary<int, int?> _selectedOptions = new();
+    private bool _isSubmitting = false;
+
+    private System.Timers.Timer? _timer;
+    private TimeSpan _timeRemaining;
+    private string? _userId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        if (user.Identity?.IsAuthenticated == true)
+        {
+            _userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        }
+
+        if (string.IsNullOrEmpty(_userId))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        _test = await ExamService.GetTestByIdAsync(TestId);
+
+        if (_test == null || !_test.Questions.Any())
+        {
+            Navigation.NavigateTo("/student/subjects");
+            return;
+        }
+
+        // Initialize dictionary to capture selected answers
+        foreach (var q in _test.Questions)
+        {
+            _selectedOptions[q.Id] = null;
+        }
+
+        _exam = await ExamService.StartExamAsync(_userId, TestId);
+        _timeRemaining = TimeSpan.FromMinutes(_test.DurationMinutes);
+        StartTimer();
+    }
+
+    private void StartTimer()
+    {
+        _timer = new System.Timers.Timer(1000);
+        _timer.Elapsed += async (sender, e) => await UpdateTimeRemaining();
+        _timer.AutoReset = true;
+        _timer.Enabled = true;
+    }
+
+    private async Task UpdateTimeRemaining()
+    {
+        _timeRemaining = _timeRemaining.Subtract(TimeSpan.FromSeconds(1));
+        await InvokeAsync(StateHasChanged);
+
+        if (_timeRemaining.TotalSeconds <= 0)
+        {
+            _timer?.Stop();
+            await InvokeAsync(SubmitTest);
+        }
+    }
+
+    public void Dispose()
+    {
+        _timer?.Stop();
+        _timer?.Dispose();
+    }
+
+    private void SelectOption(int questionId, int optionId)
+    {
+        _selectedOptions[questionId] = optionId;
+    }
+
+    private string FormatTimeRemaining(TimeSpan time)
+    {
+        return $"{time.Hours:D2}:{time.Minutes:D2}:{time.Seconds:D2}";
+    }
+
+    private async Task SubmitTest()
+    {
+        if (_isSubmitting || _exam == null) return;
+
+        _isSubmitting = true;
+        _timer?.Stop();
+
+        try
+        {
+            var result = await ExamService.SubmitExamAsync(_exam.Id, _selectedOptions);
+            Navigation.NavigateTo($"/student/tests/{result.Id}/result");
+        }
+        catch(Exception)
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private void CancelTest()
+    {
+        _timer?.Stop();
+        Navigation.NavigateTo("/student/subjects");
+    }
+}

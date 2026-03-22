@@ -1,0 +1,51 @@
+@page "/student/subjects"
+@using Examination_System_Blazor.Services
+@using Examination_System_Blazor.Models
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Student")]
+@inject SubjectService SubjectService
+@inject NavigationManager Navigation
+
+<h3 class="mb-4">Available Subjects</h3>
+
+@if (_subjects == null)
+{
+    <p>Loading...</p>
+}
+else if (!_subjects.Any())
+{
+    <div class="alert alert-info">No subjects available yet.</div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-3 g-4">
+        @foreach (var subject in _subjects)
+        {
+            <div class="col">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title">@subject.Name</h5>
+                        <p class="card-text text-muted">@subject.Description</p>
+                        <button class="btn btn-primary w-100 mt-2" @onclick="() => ViewTests(subject.Id)">
+                            View available tests
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<Subject>? _subjects;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _subjects = await SubjectService.GetAllSubjectsAsync();
+    }
+
+    private void ViewTests(int subjectId)
+    {
+        Navigation.NavigateTo($"/student/subjects/{subjectId}/tests");
+    }
+}

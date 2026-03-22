@@ -1,0 +1,69 @@
+﻿@inherits LayoutComponentBase
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark px-3">
+    <a class="navbar-brand" href="/">Examination System</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto">
+            <AuthorizeView Roles="Admin">
+                @* <Authorized>
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="/admin/subjects">Subjects</NavLink>
+                    </li>
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="/admin/results">Results</NavLink>
+                    </li>
+                </Authorized> *@
+            </AuthorizeView>
+            <AuthorizeView Roles="Student">
+                @* <Authorized>
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="/subjects">Subjects</NavLink>
+                    </li>
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="/my-results">My Results</NavLink>
+                    </li>
+                </Authorized> *@
+            </AuthorizeView>
+        </ul>
+        <ul class="navbar-nav ms-auto">
+            <AuthorizeView>
+                <Authorized>
+                    <li class="nav-item">
+                        <span class="nav-link text-light">
+                            Hello, @context.User.Identity!.Name
+                        </span>
+                    </li>
+                    <li class="nav-item">
+                        <form method="post" action="/api/logout" @formname="logoutForm">
+                            <AntiForgeryToken />
+                            <button type="submit" class="btn btn-outline-light btn-sm mt-1">
+                                Logout
+                            </button>
+                        </form>
+                    </li>
+                </Authorized>
+                <NotAuthorized>
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="/login">Login</NavLink>
+                    </li>
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="/register">Register</NavLink>
+                    </li>
+                </NotAuthorized>
+            </AuthorizeView>
+        </ul>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    @Body
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>

@@ -1,0 +1,89 @@
+@page "/student/subjects/{SubjectId:int}/tests"
+@using Examination_System_Blazor.Services
+@using Examination_System_Blazor.Models
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Student")]
+@inject ExamService ExamService
+@inject SubjectService SubjectService
+@inject NavigationManager Navigation
+
+<h3 class="mb-4">Available Tests for @_subject?.Name</h3>
+
+<div class="mb-3">
+    <button class="btn btn-secondary me-2" @onclick="GoBackToSubjects">
+        Back to Subjects
+    </button>
+</div>
+
+@if (_tests == null)
+{
+    <p>Loading...</p>
+}
+else if (!_tests.Any())
+{
+    <div class="alert alert-info">No tests available for this subject yet.</div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-3 g-4">
+        @foreach (var test in _tests)
+        {
+            <div class="col">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title">@test.Title</h5>
+                        <p class="card-text text-muted">@test.Description</p>
+                        <ul class="list-unstyled mb-4">
+                            <li><i class="bi bi-clock me-2"></i> Duration: @test.DurationMinutes mins</li>
+                            <li><i class="bi bi-patch-check me-2"></i> Passing Score: @test.PassingScore%</li>
+                            <li><i class="bi bi-question-circle me-2"></i> Questions: @test.Questions.Count</li>
+                        </ul>
+                        @if (test.Questions.Count > 0)
+                        {
+                            <button class="btn btn-primary w-100" @onclick="() => StartTest(test.Id)">
+                                Start Test
+                            </button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-secondary w-100" disabled>
+                                Test Unavailable (No Questions)
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int SubjectId { get; set; }
+
+    private Subject? _subject;
+    private List<Test>? _tests;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _subject = await SubjectService.GetSubjectByIdAsync(SubjectId);
+
+        if (_subject == null)
+        {
+            Navigation.NavigateTo("/student/subjects");
+            return;
+        }
+
+        _tests = await ExamService.GetTestsBySubjectAsync(SubjectId);
+    }
+
+    private void GoBackToSubjects()
+    {
+        Navigation.NavigateTo("/student/subjects");
+    }
+
+    private void StartTest(int testId)
+    {
+        Navigation.NavigateTo($"/student/tests/{testId}/take");
+    }
+}

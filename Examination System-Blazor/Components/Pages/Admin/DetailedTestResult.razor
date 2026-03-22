@@ -1,0 +1,145 @@
+@page "/admin/tests/results/{ExamId:int}"
+@using Examination_System_Blazor.Services
+@using Examination_System_Blazor.Models
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Admin")]
+@inject ExamService ExamService
+@inject NavigationManager Navigation
+
+@if (_examResult == null)
+{
+    <p>Loading result data...</p>
+}
+else
+{
+    var passed = _examResult.Passed;
+    var statusColor = passed ? "text-success" : "text-danger";
+    var icon = passed ? "bi-check-circle" : "bi-x-circle";
+    var percentage = _examResult.TotalPoints > 0 ? Math.Round((double)_examResult.Score / _examResult.TotalPoints * 100, 1) : 0;
+
+    <h3 class="mb-4">
+        Exam Details for @_examResult.User?.FullName 
+    </h3>
+
+    <div class="mb-3">
+        <button class="btn btn-secondary" @onclick="GoBack">
+            Back to Results
+        </button>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card mb-4 shadow-sm">
+                <div class="card-body text-center">
+                    <h1 class="display-3 @statusColor"><i class="bi @icon"></i></h1>
+                    <h3 class="mb-3">@(passed ? "Passed" : "Failed")</h3>
+                    
+                    <ul class="list-group list-group-flush text-start">
+                        <li class="list-group-item"><strong>Student:</strong> @_examResult.User?.FullName</li>
+                        <li class="list-group-item"><strong>Email:</strong> @_examResult.User?.Email</li>
+                        <li class="list-group-item"><strong>Test:</strong> @_examResult.Test?.Title</li>
+                        <li class="list-group-item"><strong>Score:</strong> @_examResult.Score / @_examResult.TotalPoints (@percentage%)</li>
+                        <li class="list-group-item"><strong>Required to Pass:</strong> @_examResult.Test?.PassingScore%</li>
+                        <li class="list-group-item"><strong>Date:</strong> @_examResult.FinishedAt?.ToString("f")</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">Answers Breakdown</h5>
+                </div>
+                <div class="card-body">
+                    @if (_examResult.Test?.Questions != null)
+                    {
+                        var i = 1;
+                        foreach (var question in _examResult.Test.Questions)
+                        {
+                            var studentAnswer = _examResult.StudentAnswers.FirstOrDefault(sa => sa.QuestionId == question.Id);
+                            var isCorrect = studentAnswer?.IsCorrect == true;
+                            var borderClass = isCorrect ? "border-success" : "border-danger";
+                            var headerClass = isCorrect ? "bg-success text-white" : "bg-danger text-white";
+
+                            <div class="card mb-3 @borderClass">
+                                <div class="card-header @headerClass d-flex justify-content-between">
+                                    <span><strong>Q@(i++):</strong> @question.Text</span>
+                                    <span>@(isCorrect ? $"{question.Points}/{question.Points}" : $"0/{question.Points}") pts</span>
+                                </div>
+                                <div class="card-body">
+                                    <ul class="list-group list-group-flush">
+                                        @foreach (var option in question.Options)
+                                        {
+                                            var isSelected = studentAnswer?.SelectedOptionId == option.Id;
+                                            
+                                            var optionClass = "";
+                                            var iconHtml = "";
+
+                                            if (option.IsCorrect)
+                                            {
+                                                optionClass = "list-group-item-success fw-bold";
+                                                iconHtml = "<i class=\"bi bi-check-circle-fill text-success\"></i> Correct Answer";
+                                            }
+                                            else if (isSelected && !option.IsCorrect)
+                                            {
+                                                optionClass = "list-group-item-danger";
+                                                iconHtml = "<i class=\"bi bi-x-circle-fill text-danger\"></i> Student's Answer";
+                                            }
+                                            else if (isSelected && option.IsCorrect)
+                                            {
+                                                iconHtml = "<i class=\"bi bi-check-circle-fill text-success\"></i> Correct & Selected";
+                                            }
+
+                                            <li class="list-group-item @optionClass d-flex justify-content-between">
+                                                <span>
+                                                    @if(isSelected)
+                                                    {
+                                                        <strong>[Selected]</strong> 
+                                                    }
+                                                    @option.Text
+                                                </span>
+                                                <span class="small">
+                                                    @((MarkupString)iconHtml)
+                                                </span>
+                                            </li>
+                                        }
+                                    </ul>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int ExamId { get; set; }
+
+    private StudentExam? _examResult;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _examResult = await ExamService.GetExamResultAsync(ExamId);
+
+        if (_examResult == null)
+        {
+            Navigation.NavigateTo("/admin/subjects");
+        }
+    }
+
+    private void GoBack()
+    {
+        if (_examResult?.TestId != null)
+        {
+            Navigation.NavigateTo($"/admin/tests/{_examResult.TestId}/results");
+        }
+        else
+        {
+            Navigation.NavigateTo("/admin/subjects");
+        }
+    }
+}
